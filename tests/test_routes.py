@@ -2,9 +2,10 @@ from fastapi.testclient import TestClient
 
 from zenstri_api.auth import AuthenticatedUser, get_current_user
 from zenstri_api.config import Settings
-from zenstri_api.dependencies import get_repository, get_settings_dependency
+from zenstri_api.dependencies import get_repository, get_settings_dependency, get_task_queue
 from zenstri_api.firestore_repository import InMemoryRepository
 from zenstri_api.main import create_app
+from zenstri_api.task_queue import ImmediateTaskQueue
 
 
 def test_health_route(settings: Settings) -> None:
@@ -20,9 +21,11 @@ def test_health_route(settings: Settings) -> None:
 
 def test_user_project_and_audit_flow(settings: Settings) -> None:
     repo = InMemoryRepository()
+    task_queue = ImmediateTaskQueue()
     app = create_app()
     app.dependency_overrides[get_settings_dependency] = lambda: settings
     app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_task_queue] = lambda: task_queue
     app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
         uid="uid-1",
         email="ada@example.com",
@@ -64,3 +67,4 @@ def test_user_project_and_audit_flow(settings: Settings) -> None:
     )
     assert audit_response.status_code == 200
     assert audit_response.json()["status"] == "queued"
+    assert task_queue.enqueued[0][1] == project_id

@@ -4,6 +4,7 @@ from google.cloud import firestore
 
 from zenstri_api.config import Settings
 from zenstri_api.firestore_repository import FirestoreRepository, Repository
+from zenstri_api.task_queue import CloudTasksQueue, TaskQueue
 
 
 @lru_cache
@@ -19,3 +20,7 @@ def get_firestore_client() -> firestore.Client:
 
 def get_repository() -> Repository:
     return FirestoreRepository(get_firestore_client())
+
+
+def get_task_queue() -> TaskQueue:
+    return CloudTasksQueue(get_settings_dependency())
