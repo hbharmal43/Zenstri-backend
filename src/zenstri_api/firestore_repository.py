@@ -1,5 +1,5 @@
-from typing import Protocol
 from google.cloud import firestore
+from typing import Protocol
 
 from zenstri_api.schemas import (
     AuditRecord,
@@ -17,6 +17,7 @@ from zenstri_api.schemas import (
 
 class Repository(Protocol):
     def upsert_user(self, uid: str, profile: UserProfile) -> UserRecord: ...
+    def connect_github_installation(self, uid: str, installation_id: int) -> UserRecord: ...
     def list_projects(self, owner_uid: str) -> list[ProjectRecord]: ...
     def create_project(self, owner_uid: str, request: ProjectCreate) -> ProjectRecord: ...
     def get_project_for_owner(self, owner_uid: str, project_id: str) -> ProjectRecord: ...
@@ -49,6 +50,22 @@ class InMemoryRepository:
             email=profile.email,
             photoURL=profile.photoURL,
             githubConnected=bool(existing.get("githubConnected", False)),
+            githubInstallationId=existing.get("githubInstallationId"),
+            createdAt=existing.get("createdAt", utc_now()),
+            updatedAt=utc_now(),
+        )
+        self.users[uid] = record.model_dump()
+        return record
+
+    def connect_github_installation(self, uid: str, installation_id: int) -> UserRecord:
+        existing = self.users.get(uid, {})
+        record = UserRecord(
+            uid=uid,
+            displayName=existing.get("displayName", ""),
+            email=existing.get("email", ""),
+            photoURL=existing.get("photoURL", ""),
+            githubConnected=True,
+            githubInstallationId=installation_id,
             createdAt=existing.get("createdAt", utc_now()),
             updatedAt=utc_now(),
         )
@@ -145,6 +162,24 @@ class FirestoreRepository:
             email=profile.email,
             photoURL=profile.photoURL,
             githubConnected=bool(existing.get("githubConnected", False)),
+            githubInstallationId=existing.get("githubInstallationId"),
+            createdAt=existing.get("createdAt", utc_now()),
+            updatedAt=utc_now(),
+        )
+        ref.set(clean_for_firestore(record.model_dump()), merge=True)
+        return record
+
+    def connect_github_installation(self, uid: str, installation_id: int) -> UserRecord:
+        ref = self.client.collection("users").document(uid)
+        snapshot = ref.get()
+        existing = snapshot.to_dict() if snapshot.exists else {}
+        record = UserRecord(
+            uid=uid,
+            displayName=existing.get("displayName", ""),
+            email=existing.get("email", ""),
+            photoURL=existing.get("photoURL", ""),
+            githubConnected=True,
+            githubInstallationId=installation_id,
             createdAt=existing.get("createdAt", utc_now()),
             updatedAt=utc_now(),
         )

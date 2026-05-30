@@ -68,3 +68,39 @@ def test_user_project_and_audit_flow(settings: Settings) -> None:
     assert audit_response.status_code == 200
     assert audit_response.json()["status"] == "queued"
     assert task_queue.enqueued[0][1] == project_id
+
+
+def test_github_install_url_route(settings: Settings) -> None:
+    repo = InMemoryRepository()
+    app = create_app()
+    app.dependency_overrides[get_settings_dependency] = lambda: settings
+    app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        uid="uid-1",
+        email="ada@example.com",
+        display_name="Ada",
+        photo_url="https://example.com/ada.png",
+    )
+    client = TestClient(app)
+
+    response = client.get("/api/github/install-url")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "installUrl": "https://github.com/apps/zenstri-demo/installations/new?state=uid-1"
+    }
+
+
+def test_github_callback_stores_installation(settings: Settings) -> None:
+    repo = InMemoryRepository()
+    app = create_app()
+    app.dependency_overrides[get_settings_dependency] = lambda: settings
+    app.dependency_overrides[get_repository] = lambda: repo
+    client = TestClient(app)
+
+    response = client.get("/api/github/callback?state=uid-1&installation_id=12345")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "connected", "installationId": 12345}
+    assert repo.users["uid-1"]["githubConnected"] is True
+    assert repo.users["uid-1"]["githubInstallationId"] == 12345

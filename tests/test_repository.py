@@ -19,6 +19,24 @@ def test_upsert_user_creates_user_document() -> None:
     assert repo.users["uid-1"]["displayName"] == "Ada"
 
 
+def test_connect_github_installation_marks_user_connected() -> None:
+    repo = InMemoryRepository()
+    repo.upsert_user(
+        uid="uid-1",
+        profile=UserProfile(
+            displayName="Ada",
+            email="ada@example.com",
+            photoURL="https://example.com/ada.png",
+        ),
+    )
+
+    user = repo.connect_github_installation(uid="uid-1", installation_id=12345)
+
+    assert user.githubConnected is True
+    assert user.githubInstallationId == 12345
+    assert repo.users["uid-1"]["githubInstallationId"] == 12345
+
+
 def test_create_project_sets_owner_and_consent_false() -> None:
     repo = InMemoryRepository()
 

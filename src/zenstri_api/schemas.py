@@ -22,6 +22,7 @@ class UserProfile(BaseModel):
 class UserRecord(UserProfile):
     uid: str
     githubConnected: bool = False
+    githubInstallationId: int | None = None
     createdAt: datetime = Field(default_factory=utc_now)
     updatedAt: datetime = Field(default_factory=utc_now)
 
